@@ -1,0 +1,79 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DATABASE_URL")
+}
+
+model User {
+  id        Int        @id @default(autoincrement())
+  name      String
+  email     String     @unique
+  password  String
+  role      Role       @default(VIEWER)
+  createdAt DateTime   @default(now())
+  auditLogs AuditLog[]
+}
+
+enum Role {
+  ADMIN
+  OPERATOR
+  VIEWER
+}
+
+model NivItem {
+  id        Int      @id @default(autoincrement())
+  nivNumber String
+  itemName  String
+  createdAt DateTime @default(now())
+
+  inventoryItems InventoryItem[]
+
+  @@unique([nivNumber, itemName])
+}
+
+model InventoryItem {
+  id Int @id @default(autoincrement())
+
+  nivItemId Int?
+  nivItem   NivItem? @relation(fields: [nivItemId], references: [id])
+
+  nivNumber String?
+  nivDate   String?
+  lpRef     String?
+  itemName  String
+
+  unit     String?
+  quantity Int?
+  year     Int?
+  category String?
+
+  status    String  @default("active")
+  isSubItem Boolean @default(false)
+
+  parentId Int?
+  parent   InventoryItem?  @relation("SubItems", fields: [parentId], references: [id])
+  subItems InventoryItem[] @relation("SubItems")
+
+  uploadBatchId String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  auditLogs AuditLog[]
+}
+
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  action    String
+  details   String?
+  userId    Int
+  itemId    Int?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+  item InventoryItem? @relation(fields: [itemId], references: [id])
+}
