@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight, Shield, Upload, Edit2, Trash2, LogIn, UserPlus, Filter } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Shield, Upload, Edit2, Trash2, LogIn, UserPlus, Filter, PenLine } from 'lucide-react'
 import Navbar from '../components/Navbar'
 import api from '../api/axios'
 
@@ -10,6 +10,7 @@ const ACTION_CONFIG = {
   DELETE:   { label: 'Delete',   color: 'bg-red-100 text-red-700',     icon: Trash2   },
   LOGIN:    { label: 'Login',    color: 'bg-green-100 text-green-700', icon: LogIn    },
   REGISTER: { label: 'Register', color: 'bg-purple-100 text-purple-700', icon: UserPlus },
+  MANUAL_ENTRY: { label: 'Manual Entry', color: 'bg-teal-100 text-teal-700',   icon: PenLine  }
 }
 
 const ActionBadge = ({ action }) => {

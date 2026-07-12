@@ -12,9 +12,16 @@ async function getFilteredItems(query) {
   
     if (search) {
       where.OR = [
-        { itemName:  { contains: search, mode: 'insensitive' } },
-        { nivNumber: { contains: search, mode: 'insensitive' } },
-        { lpRef:     { contains: search, mode: 'insensitive' } }
+        { itemName: { contains: search, mode: 'insensitive' } },
+        {
+          nivItem: {
+            nivNumber: {
+              contains: search,
+              mode: 'insensitive'
+            }
+          }
+        },
+        { lpRef: { contains: search, mode: 'insensitive' } }
       ]
     }
     if (year)   where.year   = parseInt(year)
@@ -22,7 +29,8 @@ async function getFilteredItems(query) {
   
     const allItems = await prisma.inventoryItem.findMany({
       where,
-      orderBy: [{ year: 'asc' }, { id: 'asc' }]
+      orderBy: [{ year: 'asc' }, { id: 'asc' }],
+      include: { nivItem: true }
     })
 
     const standalone = allItems.filter(i => !i.isSubItem)
@@ -80,7 +88,7 @@ router.get('/xlsx', authenticate, async (req, res) => {
     items.forEach((item, index) => {
       const row = sheet.addRow({
         id:        item.id,
-        nivNumber: item.nivNumber || '',
+        nivNumber: item.nivItem?.nivNumber || '',
         nivDate:   item.nivDate   || '',
         lpRef:     item.lpRef     || '',
         itemName:  item.itemName,
@@ -133,7 +141,7 @@ router.get('/csv', authenticate, async (req, res) => {
 
     const rows = items.map(item => [
       item.id,
-      item.nivNumber || '',
+      item.nivItem?.nivNumber || '',
       item.nivDate   || '',
       item.lpRef     || '',
       `"${(item.itemName || '').replace(/"/g, '""')}"`,
@@ -206,7 +214,7 @@ router.get('/pdf', authenticate, async (req, res) => {
 
       const values = {
         id:        String(item.id),
-        nivNumber: item.nivNumber || '—',
+        nivNumber: item.nivItem?.nivNumber || '—',
         nivDate:   item.nivDate   || '—',
         lpRef:     item.lpRef     || '—',
         itemName:  item.itemName,
@@ -247,12 +255,17 @@ router.get('/pdf', authenticate, async (req, res) => {
 router.get('/qr/:id', authenticate, async (req, res) => {
   try {
     const id   = parseInt(req.params.id)
-    const item = await prisma.inventoryItem.findUnique({ where: { id } })
+    const item = await prisma.inventoryItem.findUnique({
+      where: { id },
+      include: {
+        nivItem: true
+      }
+    })
     if (!item) return res.status(404).json({ error: 'Item not found' })
 
     const qrData = JSON.stringify({
       id:     item.id,
-      niv:    item.nivNumber || 'N/A',
+      niv: item.nivItem?.nivNumber || 'N/A',
       lp:     item.lpRef     || 'N/A',
       name:   item.itemName,
       qty:    item.quantity  ?? 'N/A',

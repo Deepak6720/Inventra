@@ -5,7 +5,7 @@ generator client {
 datasource db {
   provider  = "postgresql"
   url       = env("DATABASE_URL")
-  directUrl = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 model User {
@@ -41,7 +41,6 @@ model InventoryItem {
   nivItemId Int?
   nivItem   NivItem? @relation(fields: [nivItemId], references: [id])
 
-  nivNumber String?
   nivDate   String?
   lpRef     String?
   itemName  String

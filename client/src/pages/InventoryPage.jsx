@@ -120,7 +120,7 @@ const InventoryPage = () => {
     setEditingId(item.id);
     setEditForm({
       itemName: item.itemName || "",
-      nivNumber: item.nivNumber || "",
+      nivNumber: item.nivItem?.nivNumber || "",
       lpRef: item.lpRef || "",
       unit: item.unit || "",
       quantity: item.quantity ?? "",
@@ -450,7 +450,7 @@ const InventoryPage = () => {
                             />
                           ) : (
                             <span className="font-mono text-xs text-gray-500">
-                              {item.nivNumber || "—"}
+                              {item.nivItem?.nivNumber || "—"}
                             </span>
                           )}
                         </td>
@@ -711,7 +711,7 @@ const InventoryPage = () => {
                 {qrItem.itemName}
               </p>
               <p className="text-xs font-mono text-blue-600 mb-4">
-                {qrItem.nivNumber || "No NIV"}
+                {qrItem.nivItem?.nivNumber || "No NIV"}
               </p>
 
               <div className="flex items-center justify-center bg-gray-50 rounded-xl p-4 mb-4 min-h-[180px]">

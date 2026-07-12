@@ -14,6 +14,7 @@ function isValidLPRef(value) {
   const str = String(value).trim()
   if (str.includes(' ')) return false  
   if (str.length > 20) return false    
+  return true 
 }
 
 function isParentItem(itemName) {
@@ -213,25 +214,50 @@ function extractPreviewRows(filePath, headerRowIndex, count = 5) {
 function applyMappingAndExtract(filePath, headerRowIndex, headers, confirmedMapping, uploadBatchId) {
   const workbook = XLSX.readFile(filePath)
   const sheetName = workbook.SheetNames[0]
-  const sheet = workbook.Sheets[sheetName]
-  const rawRows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: null })
+  const sheet     = workbook.Sheets[sheetName]
+  const rawRows   = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: null })
+
+  const headerIndex = {}
+  headers.forEach((h, idx) => {
+    if (h !== null && h !== undefined) {
+      headerIndex[String(h).trim()] = idx
+    }
+  })
+
+  const fieldCol = {}
+  Object.entries(confirmedMapping).forEach(([headerText, field]) => {
+    if (!field || field === 'skip') return
+    const clean = String(headerText).trim()
+    if (headerIndex[clean] !== undefined) {
+      fieldCol[field] = headerIndex[clean]
+    }
+  })
+
+  console.log('fieldCol resolved:', JSON.stringify(fieldCol))
 
   const dataRows = rawRows.slice(headerRowIndex + 1)
-  const mappedRows = []
 
-  let currentNIV = null
-  let currentNIVDate = null
-  let currentYear = null        
-  let currentParentId = null   
-  let parentCounter = 0
-  const parentIndexMap = {}    
+  let currentNIV      = null
+  let currentNIVDate  = null
+  let currentYear     = null
+  let currentParentId = null
+  let parentCounter   = 0
+  const parentIndexMap = {}
+  const mappedRows     = []
+
+  const get = (row, field) => {
+    const idx = fieldCol[field]
+    return idx !== undefined ? row[idx] : null
+  }
+
+  const isEmpty = v => v === null || v === undefined || v === ''
 
   for (const row of dataRows) {
-    if (row.every(cell => cell === null || cell === undefined || cell === '')) continue
+    if (!row || row.every(cell => isEmpty(cell))) continue
 
     if (isYearRow(row)) {
-      currentYear = Number(row[0])   
-      currentParentId = null        
+      currentYear     = Number(row[0])
+      currentParentId = null
       continue
     }
 
@@ -242,77 +268,73 @@ function applyMappingAndExtract(filePath, headerRowIndex, headers, confirmedMapp
       lp_ref:       null,
       unit:         null,
       quantity:     null,
-      year:         currentYear,    
+      year:         currentYear,
       isSubItem:    false,
       parentIndex:  null,
       uploadBatchId,
       status:       'active'
     }
 
-    headers.forEach((header, colIndex) => {
-      if (!header) return
-      const standardField = confirmedMapping[header]
-      if (!standardField || standardField === 'skip') return
-
-      const value = row[colIndex]
-      if (value === null || value === undefined || value === '') return
-
-      if (standardField === 'quantity') {
-        const num = parseInt(String(value), 10)
-        mapped.quantity = isNaN(num) ? null : num
-
-      } else if (standardField === 'niv_number') {
-        const str = String(value).trim()
-        const lines = str.split(/\r?\n/)
-        mapped.niv_number = lines[0].trim()
-        currentNIV = mapped.niv_number         
-        if (lines[1]) {
-          mapped.niv_date = lines[1].replace(/^Dt\.?\s*/i, '').trim() || null
-          currentNIVDate = mapped.niv_date    
-        }
-      } else if (standardField === 'lp_ref') {
-        const str = String(value).trim()
-        mapped.lp_ref = isValidLPRef(str) ? str : null
-      } else if (standardField === 'item_name') {
-        mapped.item_name = String(value).trim()
-      } else if (standardField === 'unit') {
-        mapped.unit = String(value).trim()
+    const rawNIV = get(row, 'niv_number')
+    if (!isEmpty(rawNIV)) {
+      const str   = String(rawNIV).trim()
+      const lines = str.split(/\r?\n/)
+      mapped.niv_number = lines[0].trim()
+      currentNIV        = mapped.niv_number
+      if (lines[1]) {
+        mapped.niv_date = lines[1].replace(/^Dt\.?\s*/i, '').trim() || null
+        currentNIVDate  = mapped.niv_date
       }
-    })
-
-    if (!mapped.item_name || mapped.item_name.trim() === '') continue
-
-    if (!mapped.niv_number && currentNIV) {
+    } else if (currentNIV) {
       mapped.niv_number = currentNIV
       mapped.niv_date   = currentNIVDate
     }
 
+    const rawLP = get(row, 'lp_ref')
+    if (!isEmpty(rawLP)) {
+      const str   = String(rawLP).trim()
+      mapped.lp_ref = isValidLPRef(str) ? str : null
+    }
+
+    const rawItem = get(row, 'item_name')
+    if (!isEmpty(rawItem)) {
+      mapped.item_name = String(rawItem).trim()
+    }
+
+    if (!mapped.item_name) continue
+
+    const rawUnit = get(row, 'unit')
+    if (!isEmpty(rawUnit)) {
+      mapped.unit = String(rawUnit).trim()
+    }
+
+    const rawQty = get(row, 'quantity')
+    if (!isEmpty(rawQty)) {
+      const num     = parseInt(String(rawQty), 10)
+      mapped.quantity = isNaN(num) ? null : num
+    }
+
     if (isParentItem(mapped.item_name)) {
       parentCounter++
-      const parentTempId = parentCounter
-      mapped.isSubItem   = false
-      mapped.parentIndex = null
-      parentIndexMap[parentTempId] = mappedRows.length  
+      const parentTempId              = parentCounter
+      parentIndexMap[parentTempId]    = mappedRows.length
+      mapped.isSubItem                = false
+      mapped.parentIndex              = null
       mappedRows.push(mapped)
-      currentParentId = parentTempId  
+      currentParentId                 = parentTempId
       continue
     }
 
-    const nivColIndex = headers.findIndex(h => h && confirmedMapping[h] === 'niv_number')
-    const lpColIndex  = headers.findIndex(h => h && confirmedMapping[h] === 'lp_ref')
+    const rawNIVCell = get(row, 'niv_number')   
+    const rawLPCell  = get(row, 'lp_ref')
 
-    const rawNIV = nivColIndex >= 0 ? row[nivColIndex] : null
-    const rawLP  = lpColIndex  >= 0 ? row[lpColIndex]  : null
-
-    const isEmpty = v => v === null || v === undefined || v === ''
-
-    if (isEmpty(rawNIV) && isEmpty(rawLP) && currentParentId !== null) {
+    if (isEmpty(rawNIVCell) && isEmpty(rawLPCell) && currentParentId !== null) {
       mapped.isSubItem   = true
       mapped.parentIndex = parentIndexMap[currentParentId]
     } else {
       mapped.isSubItem   = false
       mapped.parentIndex = null
-      if (mapped.lp_ref && currentParentId !== null) {
+      if (!isEmpty(rawLPCell) && currentParentId !== null) {
         currentParentId = null
       }
     }

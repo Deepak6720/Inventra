@@ -55,7 +55,9 @@ const UploadPage = () => {
   const navigate = useNavigate()
 
   useEffect(() => {
-    socketRef.current = io('http://localhost:8000')
+    socketRef.current = io(
+      import.meta.env.VITE_SOCKET_URL || 'http://localhost:8000'
+    )
     socketRef.current.on('connect', () => setSocketId(socketRef.current.id))
     socketRef.current.on('upload_progress', (data) => setProgress(data))
     return () => socketRef.current.disconnect()

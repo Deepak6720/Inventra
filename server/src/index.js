@@ -13,6 +13,7 @@ const inventoryRoutes = require('./routes/inventory')
 const dashboardRoutes = require('./routes/dashboard')
 const exportRoutes = require('./routes/export')
 const auditRoutes = require('./routes/audit')
+const nivRoutes = require('./routes/niv')
 
 const app = express()
 
@@ -20,7 +21,10 @@ const httpServer = http.createServer(app)
 
 const io = new Server(httpServer, {
   cors: {
-    origin: process.env.CLIENT_URL,
+    origin: [
+      process.env.CLIENT_URL,
+      process.env.CLIENT_URL_PROD
+    ].filter(Boolean),
     methods: ['GET', 'POST']
   }
 })
@@ -45,7 +49,20 @@ app.use(helmet({
 }))
 
 app.use(cors({
-  origin: process.env.CLIENT_URL,
+  origin: function(origin, callback) {
+    if (!origin) return callback(null, true)
+
+    const allowedOrigins = [
+      process.env.CLIENT_URL,          
+      process.env.CLIENT_URL_PROD,     
+    ].filter(Boolean)
+
+    if (allowedOrigins.includes(origin)) {
+      callback(null, true)
+    } else {
+      callback(new Error(`CORS blocked: ${origin}`))
+    }
+  },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization']
@@ -76,6 +93,7 @@ app.use('/api/inventory', inventoryRoutes)
 app.use('/api/dashboard', dashboardRoutes)
 app.use('/api/export', exportRoutes)
 app.use('/api/audit', auditRoutes)
+app.use('/api/niv', nivRoutes)
 
 app.get('/health', (req, res) => res.json({ status: 'OK' }))
 

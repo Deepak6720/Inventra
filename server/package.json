@@ -4,10 +4,12 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "dev": "nodemon src/index.js",
-    "start": "node src/index.js",
-    "seed": "node prisma/seed.js"
-  },
+  "dev": "nodemon src/index.js",
+  "start": "node src/index.js",
+  "build": "npx prisma generate",
+  "seed":"node prisma/seed.js",
+  "migrate:nivitem": "node prisma/migrateToNivItem.js"
+},
   "keywords": [],
   "author": "",
   "license": "ISC",

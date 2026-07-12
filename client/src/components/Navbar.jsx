@@ -1,7 +1,8 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { Shield, LayoutDashboard, Package, Upload, LogOut,ClipboardList } from 'lucide-react'
+import { Shield, LayoutDashboard, Package, Upload, LogOut,ClipboardList, PenLine } from 'lucide-react'
 import toast from 'react-hot-toast'
+
 
 const Navbar = () => {
   const { user, logout } = useAuth()
@@ -18,6 +19,7 @@ const Navbar = () => {
     { path: '/dashboard', label: 'Dashboard',  icon: LayoutDashboard, roles: null },
     { path: '/inventory', label: 'Inventory',  icon: Package,          roles: null },
     { path: '/upload',    label: 'Upload',      icon: Upload,           roles: ['ADMIN', 'OPERATOR'] },
+    { path: '/manual',    label: 'Manual Entry',  icon: PenLine,          roles: ['ADMIN', 'OPERATOR'] },
     { path: '/audit',     label: 'Audit Log',   icon: ClipboardList,    roles: ['ADMIN'] }
   ]
 
